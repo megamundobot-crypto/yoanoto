@@ -5,11 +5,25 @@ import dynamic from 'next/dynamic'
 
 const ExpenseSplitter = dynamic(() => import('../components/ExpenseSplitter'), { ssr: false })
 
-// Sound effects
-const playSound = (type) => {
-  if (typeof window === 'undefined') return
+// Sound effects - un solo AudioContext compartido (los navegadores limitan a ~6 activos)
+let sharedAudioCtx = null
+const getAudioCtx = () => {
+  if (typeof window === 'undefined') return null
   try {
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)()
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)()
+    }
+    if (sharedAudioCtx.state === 'suspended') sharedAudioCtx.resume()
+    return sharedAudioCtx
+  } catch (e) {
+    return null
+  }
+}
+
+const playSound = (type) => {
+  try {
+    const audioCtx = getAudioCtx()
+    if (!audioCtx) return
     const oscillator = audioCtx.createOscillator()
     const gainNode = audioCtx.createGain()
     oscillator.connect(gainNode)
@@ -40,6 +54,37 @@ const playSound = (type) => {
       })
     }
   } catch (e) {}
+}
+
+// ==================== Persistencia de partida (localStorage, sin registro) ====================
+const GAME_KEY = 'yoanoto_partida'
+
+function saveGame(data) {
+  if (typeof window === 'undefined') return
+  try { localStorage.setItem(GAME_KEY, JSON.stringify(data)) } catch {}
+}
+
+function loadGame() {
+  if (typeof window === 'undefined') return null
+  try {
+    const data = JSON.parse(localStorage.getItem(GAME_KEY))
+    if (data && data.config && Array.isArray(data.history)) return data
+    return null
+  } catch { return null }
+}
+
+function clearGame() {
+  if (typeof window === 'undefined') return
+  try { localStorage.removeItem(GAME_KEY) } catch {}
+}
+
+// Calcula el puntaje de un equipo a partir del historial (con tope en maxPoints)
+function scoreFromHistory(history, team, maxPoints) {
+  let s = 0
+  for (const h of history) {
+    if (h.team === team) s = Math.min(s + h.points, maxPoints)
+  }
+  return s
 }
 
 // Tally square SVG - 5 strokes form a square with diagonal - BIGGER
@@ -73,7 +118,9 @@ function TallyDisplay({ score, color }) {
 }
 
 // Main Menu
-function MainMenu({ onTruco, onGastos }) {
+function MainMenu({ onTruco, onGastos, savedGame, onContinue }) {
+  const savedScore1 = savedGame ? scoreFromHistory(savedGame.history, 1, savedGame.config.maxPoints) : 0
+  const savedScore2 = savedGame ? scoreFromHistory(savedGame.history, 2, savedGame.config.maxPoints) : 0
   return (
     <div
       className="min-h-screen bg-gradient-to-b from-emerald-800 via-emerald-900 to-black flex flex-col"
@@ -107,6 +154,20 @@ function MainMenu({ onTruco, onGastos }) {
             transition={{ delay: 0.1 }}
             className="space-y-3"
           >
+            {savedGame && (
+              <motion.button
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                onClick={onContinue}
+                className="w-full py-4 bg-gradient-to-r from-yellow-500 to-amber-500 text-white rounded-2xl font-black text-lg shadow-xl active:scale-98 transition-transform border-2 border-yellow-300"
+              >
+                ▶️ Continuar partida
+                <div className="text-sm font-bold text-yellow-100 mt-0.5">
+                  {savedGame.config.team1} {savedScore1} - {savedScore2} {savedGame.config.team2} · a {savedGame.config.maxPoints}
+                </div>
+              </motion.button>
+            )}
+
             <button
               onClick={onTruco}
               className="w-full py-6 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-2xl font-black text-2xl shadow-xl active:scale-98 transition-transform border-2 border-emerald-400 flex items-center justify-center gap-3"
@@ -368,15 +429,97 @@ function ExitConfirmModal({ score1, score2, team1, team2, onConfirm, onCancel })
   )
 }
 
+// Historial de anotaciones - para resolver dudas de puntos anotados de más/de menos
+function HistoryModal({ history, config, onDelete, onClose }) {
+  // Recorre el historial calculando el marcador acumulado en cada anotación
+  let s1 = 0, s2 = 0
+  const rows = history.map((h, idx) => {
+    if (h.team === 1) s1 = Math.min(s1 + h.points, config.maxPoints)
+    else s2 = Math.min(s2 + h.points, config.maxPoints)
+    return { ...h, idx, s1, s2 }
+  }).reverse() // más reciente arriba
+
+  const fmtTime = (ts) => {
+    if (!ts) return ''
+    const d = new Date(ts)
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  }
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.9, opacity: 0 }}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl w-full max-w-xs shadow-2xl flex flex-col max-h-[80vh]"
+      >
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+          <h2 className="text-lg font-black text-gray-800">📋 Historial</h2>
+          <button
+            onClick={onClose}
+            className="w-9 h-9 bg-gray-100 text-gray-600 rounded-full font-bold flex items-center justify-center active:bg-gray-200"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto">
+          {rows.length === 0 ? (
+            <p className="text-center text-gray-400 py-8 px-4">Todavía no hay puntos anotados</p>
+          ) : (
+            rows.map((r) => (
+              <div key={r.idx} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 last:border-0">
+                <div className="min-w-0">
+                  <span className={`font-black text-base ${r.team === 1 ? 'text-blue-700' : 'text-orange-700'}`}>
+                    {r.team === 1 ? config.team1 : config.team2} +{r.points}
+                  </span>
+                  <span className="text-xs text-gray-400 ml-2">{fmtTime(r.ts)}</span>
+                </div>
+                <div className="flex items-center gap-2 ml-2">
+                  <span className="text-sm font-bold text-gray-500 whitespace-nowrap">
+                    {r.s1} - {r.s2}
+                  </span>
+                  <button
+                    onClick={() => onDelete(r.idx)}
+                    className="w-8 h-8 bg-red-100 text-red-600 rounded-full font-bold text-sm flex items-center justify-center active:bg-red-200"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {rows.length > 0 && (
+          <p className="text-xs text-gray-400 text-center px-4 py-2.5 border-t border-gray-100">
+            ¿Anotaron un punto de más? Tocá ✕ y el marcador se recalcula solo
+          </p>
+        )}
+      </motion.div>
+    </motion.div>
+  )
+}
+
 // Game screen - FIXED LAYOUT with always visible buttons
-function GameScreen({ config, onNewGame }) {
-  const [score1, setScore1] = useState(0)
-  const [score2, setScore2] = useState(0)
-  const [history, setHistory] = useState([])
-  const [winner, setWinner] = useState(null)
+function GameScreen({ config, initialHistory, onNewGame }) {
+  const [history, setHistory] = useState(initialHistory || [])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const lastTapRef = useRef({ team1: 0, team2: 0 })
   const wakeLockRef = useRef(null)
+
+  // El marcador se deriva del historial: borrar una anotación recalcula todo
+  const score1 = scoreFromHistory(history, 1, config.maxPoints)
+  const score2 = scoreFromHistory(history, 2, config.maxPoints)
+  const winner = score1 >= config.maxPoints ? config.team1 : score2 >= config.maxPoints ? config.team2 : null
 
   const halfPoints = config.maxPoints / 2
   const phase1 = score1 >= halfPoints ? 'buenas' : 'malas'
@@ -410,24 +553,25 @@ function GameScreen({ config, onNewGame }) {
     }
   }, [])
 
+  // Guardar la partida en el teléfono en cada anotación (sin registro)
   useEffect(() => {
-    if (score1 >= config.maxPoints && !winner) {
-      setWinner(config.team1)
-    } else if (score2 >= config.maxPoints && !winner) {
-      setWinner(config.team2)
+    if (winner || history.length === 0) {
+      clearGame()
+    } else {
+      saveGame({ config, history, savedAt: Date.now() })
     }
-  }, [score1, score2, config.maxPoints, config.team1, config.team2, winner])
+  }, [history, winner, config])
 
   const addPoints = useCallback((team, points) => {
     if (winner) return
     playSound('tap')
     if (navigator.vibrate) navigator.vibrate(25)
-    if (team === 1) {
-      setScore1((prev) => Math.min(prev + points, config.maxPoints))
-    } else {
-      setScore2((prev) => Math.min(prev + points, config.maxPoints))
-    }
-    setHistory((prev) => [...prev, { team, points }])
+    setHistory((prev) => {
+      const current = scoreFromHistory(prev, team, config.maxPoints)
+      const pts = Math.min(points, config.maxPoints - current)
+      if (pts <= 0) return prev
+      return [...prev, { team, points: pts, ts: Date.now() }]
+    })
   }, [winner, config.maxPoints])
 
   const handleTap = (team) => {
@@ -449,18 +593,15 @@ function GameScreen({ config, onNewGame }) {
 
   const undo = () => {
     if (history.length === 0) return
-    const last = history[history.length - 1]
-    if (last.team === 1) setScore1((p) => Math.max(0, p - last.points))
-    else setScore2((p) => Math.max(0, p - last.points))
     setHistory((prev) => prev.slice(0, -1))
-    if (winner) setWinner(null)
+  }
+
+  const deleteHistoryEntry = (idx) => {
+    setHistory((prev) => prev.filter((_, i) => i !== idx))
   }
 
   const rematch = () => {
-    setScore1(0)
-    setScore2(0)
     setHistory([])
-    setWinner(null)
   }
 
   const display1 = phase1 === 'buenas' ? score1 - halfPoints : score1
@@ -493,13 +634,22 @@ function GameScreen({ config, onNewGame }) {
           <img src="/icon-192.png" alt="" className="w-6 h-6 rounded" />
           <span className="font-bold">a {config.maxPoints}</span>
         </div>
-        <button
-          onClick={undo}
-          disabled={history.length === 0}
-          className="p-2 active:bg-emerald-700 rounded-lg disabled:opacity-30"
-        >
-          ↩️
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setShowHistory(true)}
+            disabled={history.length === 0}
+            className="p-2 active:bg-emerald-700 rounded-lg disabled:opacity-30"
+          >
+            📋
+          </button>
+          <button
+            onClick={undo}
+            disabled={history.length === 0}
+            className="p-2 active:bg-emerald-700 rounded-lg disabled:opacity-30"
+          >
+            ↩️
+          </button>
+        </div>
       </div>
 
       {/* Score panels - tappable */}
@@ -554,6 +704,12 @@ function GameScreen({ config, onNewGame }) {
           {/* Team 1 buttons */}
           <div className="flex-1 flex gap-1">
             <button
+              onClick={() => addPoints(1, 2)}
+              className="flex-1 py-2.5 bg-blue-400 text-white rounded-lg font-black text-lg shadow active:scale-95"
+            >
+              +2
+            </button>
+            <button
               onClick={() => addPoints(1, 3)}
               className="flex-1 py-2.5 bg-blue-500 text-white rounded-lg font-black text-lg shadow active:scale-95"
             >
@@ -578,6 +734,12 @@ function GameScreen({ config, onNewGame }) {
 
           {/* Team 2 buttons */}
           <div className="flex-1 flex gap-1">
+            <button
+              onClick={() => addPoints(2, 2)}
+              className="flex-1 py-2.5 bg-orange-400 text-white rounded-lg font-black text-lg shadow active:scale-95"
+            >
+              +2
+            </button>
             <button
               onClick={() => addPoints(2, 3)}
               className="flex-1 py-2.5 bg-orange-500 text-white rounded-lg font-black text-lg shadow active:scale-95"
@@ -644,8 +806,23 @@ function GameScreen({ config, onNewGame }) {
             score2={score2}
             team1={config.team1}
             team2={config.team2}
-            onConfirm={onNewGame}
+            onConfirm={() => {
+              clearGame()
+              onNewGame()
+            }}
             onCancel={() => setShowExitConfirm(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* History modal */}
+      <AnimatePresence>
+        {showHistory && (
+          <HistoryModal
+            history={history}
+            config={config}
+            onDelete={deleteHistoryEntry}
+            onClose={() => setShowHistory(false)}
           />
         )}
       </AnimatePresence>
@@ -657,9 +834,29 @@ export default function Home() {
   // screen: 'menu' | 'truco-config' | 'truco-game' | 'gastos'
   const [screen, setScreen] = useState('menu')
   const [gameConfig, setGameConfig] = useState(null)
+  const [initialHistory, setInitialHistory] = useState([])
+  const [savedGame, setSavedGame] = useState(null)
+
+  // Buscar partida guardada al volver al menú (corre solo en el cliente)
+  useEffect(() => {
+    if (screen === 'menu') {
+      const saved = loadGame()
+      setSavedGame(saved && saved.history.length > 0 ? saved : null)
+    }
+  }, [screen])
 
   const startGame = (config) => {
+    clearGame()
+    setInitialHistory([])
     setGameConfig(config)
+    setScreen('truco-game')
+  }
+
+  const continueGame = () => {
+    const saved = loadGame()
+    if (!saved) return
+    setGameConfig(saved.config)
+    setInitialHistory(saved.history)
     setScreen('truco-game')
   }
 
@@ -682,6 +879,8 @@ export default function Home() {
             key="menu"
             onTruco={() => setScreen('truco-config')}
             onGastos={() => setScreen('gastos')}
+            savedGame={savedGame}
+            onContinue={continueGame}
           />
         )}
         {screen === 'truco-config' && (
@@ -695,8 +894,10 @@ export default function Home() {
           <GameScreen
             key="game"
             config={gameConfig}
+            initialHistory={initialHistory}
             onNewGame={() => {
               setGameConfig(null)
+              setInitialHistory([])
               setScreen('truco-config')
             }}
           />
