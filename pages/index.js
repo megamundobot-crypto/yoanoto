@@ -78,6 +78,30 @@ function clearGame() {
   try { localStorage.removeItem(GAME_KEY) } catch {}
 }
 
+// ==================== Serie de la noche (partidas ganadas por pareja de equipos) ====================
+const SERIE_KEY = 'yoanoto_serie'
+
+function serieId(config) {
+  return `${config.team1.trim().toLowerCase()}|${config.team2.trim().toLowerCase()}`
+}
+
+function loadSerie(config) {
+  if (typeof window === 'undefined') return { wins1: 0, wins2: 0 }
+  try {
+    const all = JSON.parse(localStorage.getItem(SERIE_KEY) || '{}')
+    return all[serieId(config)] || { wins1: 0, wins2: 0 }
+  } catch { return { wins1: 0, wins2: 0 } }
+}
+
+function saveSerie(config, serie) {
+  if (typeof window === 'undefined') return
+  try {
+    const all = JSON.parse(localStorage.getItem(SERIE_KEY) || '{}')
+    all[serieId(config)] = serie
+    localStorage.setItem(SERIE_KEY, JSON.stringify(all))
+  } catch {}
+}
+
 // Calcula el puntaje de un equipo a partir del historial (con tope en maxPoints)
 function scoreFromHistory(history, team, maxPoints) {
   let s = 0
@@ -88,14 +112,27 @@ function scoreFromHistory(history, team, maxPoints) {
 }
 
 // Tally square SVG - 5 strokes form a square with diagonal - BIGGER
+// Cada rayita se dibuja con una animación de trazo al aparecer
+function TallyLine({ x1, y1, x2, y2, color }) {
+  return (
+    <motion.line
+      x1={x1} y1={y1} x2={x2} y2={y2}
+      stroke={color} strokeWidth="5" strokeLinecap="round"
+      initial={{ pathLength: 0, opacity: 0 }}
+      animate={{ pathLength: 1, opacity: 1 }}
+      transition={{ duration: 0.35, ease: 'easeOut' }}
+    />
+  )
+}
+
 function TallySquare({ count, color }) {
   return (
     <svg width="55" height="55" viewBox="0 0 55 55" className="inline-block">
-      {count >= 1 && <line x1="5" y1="5" x2="5" y2="50" stroke={color} strokeWidth="5" strokeLinecap="round" />}
-      {count >= 2 && <line x1="5" y1="5" x2="50" y2="5" stroke={color} strokeWidth="5" strokeLinecap="round" />}
-      {count >= 3 && <line x1="50" y1="5" x2="50" y2="50" stroke={color} strokeWidth="5" strokeLinecap="round" />}
-      {count >= 4 && <line x1="5" y1="50" x2="50" y2="50" stroke={color} strokeWidth="5" strokeLinecap="round" />}
-      {count >= 5 && <line x1="5" y1="50" x2="50" y2="5" stroke={color} strokeWidth="5" strokeLinecap="round" />}
+      {count >= 1 && <TallyLine x1="5" y1="5" x2="5" y2="50" color={color} />}
+      {count >= 2 && <TallyLine x1="5" y1="5" x2="50" y2="5" color={color} />}
+      {count >= 3 && <TallyLine x1="50" y1="5" x2="50" y2="50" color={color} />}
+      {count >= 4 && <TallyLine x1="5" y1="50" x2="50" y2="50" color={color} />}
+      {count >= 5 && <TallyLine x1="5" y1="50" x2="50" y2="5" color={color} />}
     </svg>
   )
 }
@@ -346,11 +383,50 @@ function ConfigScreen({ onStart, onBack }) {
   )
 }
 
+// Confetti - piezas de colores que caen al ganar
+function Confetti() {
+  const colors = ['#fbbf24', '#34d399', '#60a5fa', '#f87171', '#c084fc', '#f472b6']
+  const pieces = [...Array(45)].map((_, i) => ({
+    id: i,
+    x: Math.random() * 100,
+    delay: Math.random() * 0.8,
+    duration: 2.2 + Math.random() * 1.5,
+    size: 7 + Math.random() * 7,
+    color: colors[i % colors.length],
+    rotate: Math.random() * 720 - 360,
+    round: Math.random() > 0.5,
+  }))
+
+  return (
+    <div className="fixed inset-0 pointer-events-none overflow-hidden z-50">
+      {pieces.map((p) => (
+        <motion.div
+          key={p.id}
+          initial={{ y: -30, x: 0, rotate: 0, opacity: 1 }}
+          animate={{ y: '110vh', rotate: p.rotate, opacity: [1, 1, 0.8] }}
+          transition={{ duration: p.duration, delay: p.delay, ease: 'linear' }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: `${p.x}%`,
+            width: p.size,
+            height: p.size * (p.round ? 1 : 0.5),
+            backgroundColor: p.color,
+            borderRadius: p.round ? '50%' : '2px',
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
 // Winner modal
-function WinnerModal({ winner, onRematch, onNewGame }) {
+function WinnerModal({ winner, score1, score2, config, serie, onRematch, onNewGame, onShare }) {
   useEffect(() => {
     playSound('win')
   }, [])
+
+  const hasSerie = serie && (serie.wins1 + serie.wins2) > 0
 
   return (
     <motion.div
@@ -358,19 +434,44 @@ function WinnerModal({ winner, onRematch, onNewGame }) {
       animate={{ opacity: 1 }}
       className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4"
     >
+      <Confetti />
       <motion.div
         initial={{ scale: 0.5, rotate: -5 }}
         animate={{ scale: 1, rotate: 0 }}
         className="bg-gradient-to-br from-yellow-400 via-yellow-500 to-orange-500 rounded-3xl p-6 text-center w-full max-w-xs shadow-2xl border-4 border-yellow-300"
       >
-        <div className="text-7xl mb-3">🏆</div>
+        <motion.div
+          initial={{ scale: 0, rotate: -30 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={{ delay: 0.15, type: 'spring', stiffness: 200 }}
+          className="text-7xl mb-3"
+        >
+          🏆
+        </motion.div>
         <h2 className="text-xl font-bold text-yellow-900">¡GANADOR!</h2>
-        <h3 className="text-3xl font-black text-white mb-6 drop-shadow-lg">{winner}</h3>
+        <h3 className="text-3xl font-black text-white mb-2 drop-shadow-lg">{winner}</h3>
+        <p className="text-yellow-100 font-bold mb-2">{score1} - {score2} · a {config.maxPoints}</p>
+
+        {hasSerie && (
+          <div className="bg-yellow-600/40 rounded-xl px-3 py-2 mb-4">
+            <p className="text-xs font-bold text-yellow-100 uppercase">⭐ Serie de la noche</p>
+            <p className="text-lg font-black text-white">
+              {config.team1} {serie.wins1} - {serie.wins2} {config.team2}
+            </p>
+          </div>
+        )}
+
         <button
           onClick={onRematch}
           className="w-full py-3 bg-white text-emerald-700 rounded-xl font-bold text-lg mb-2 shadow-lg active:scale-95 transition-all"
         >
           🔄 Revancha
+        </button>
+        <button
+          onClick={onShare}
+          className="w-full py-3 bg-green-500 text-white rounded-xl font-bold text-lg mb-2 shadow-lg active:scale-95 transition-all"
+        >
+          📱 Compartir por WhatsApp
         </button>
         <button
           onClick={onNewGame}
@@ -475,15 +576,16 @@ function HistoryModal({ history, config, onDelete, onClose }) {
             <p className="text-center text-gray-400 py-8 px-4">Todavía no hay puntos anotados</p>
           ) : (
             rows.map((r) => (
-              <div key={r.idx} className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 last:border-0">
+              <div key={r.idx} className="flex items-center justify-between px-4 py-3 border-b border-gray-100 last:border-0">
                 <div className="min-w-0">
-                  <span className={`font-black text-base ${r.team === 1 ? 'text-blue-700' : 'text-orange-700'}`}>
-                    {r.team === 1 ? config.team1 : config.team2} +{r.points}
-                  </span>
-                  <span className="text-xs text-gray-400 ml-2">{fmtTime(r.ts)}</span>
+                  <div className={`font-black text-lg leading-tight ${r.team === 1 ? 'text-blue-700' : 'text-orange-700'}`}>
+                    {r.team === 1 ? config.team1 : config.team2}
+                    <span className="ml-1.5 inline-block bg-gray-100 text-gray-800 rounded-md px-1.5 text-base" style={{ fontVariantNumeric: 'tabular-nums' }}>+{r.points}</span>
+                  </div>
+                  <span className="text-sm text-gray-400">{fmtTime(r.ts)} hs</span>
                 </div>
-                <div className="flex items-center gap-2 ml-2">
-                  <span className="text-sm font-bold text-gray-500 whitespace-nowrap">
+                <div className="flex items-center gap-2.5 ml-2">
+                  <span className="text-lg font-black text-gray-600 whitespace-nowrap" style={{ fontVariantNumeric: 'tabular-nums' }}>
                     {r.s1} - {r.s2}
                   </span>
                   <button
@@ -513,8 +615,10 @@ function GameScreen({ config, initialHistory, onNewGame }) {
   const [history, setHistory] = useState(initialHistory || [])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
+  const [serie, setSerie] = useState({ wins1: 0, wins2: 0 })
   const lastTapRef = useRef({ team1: 0, team2: 0 })
   const wakeLockRef = useRef(null)
+  const serieCountedRef = useRef(null) // equipo (1|2) ya contado en la serie para esta partida
 
   // El marcador se deriva del historial: borrar una anotación recalcula todo
   const score1 = scoreFromHistory(history, 1, config.maxPoints)
@@ -552,6 +656,46 @@ function GameScreen({ config, initialHistory, onNewGame }) {
       }
     }
   }, [])
+
+  // Cargar la serie de la noche para esta pareja de equipos
+  useEffect(() => {
+    setSerie(loadSerie(config))
+  }, [config])
+
+  // Contar la partida en la serie cuando hay ganador (y descontar si se deshace)
+  useEffect(() => {
+    if (winner && serieCountedRef.current === null) {
+      const team = winner === config.team1 ? 1 : 2
+      const updated = {
+        wins1: serie.wins1 + (team === 1 ? 1 : 0),
+        wins2: serie.wins2 + (team === 2 ? 1 : 0),
+      }
+      serieCountedRef.current = team
+      saveSerie(config, updated)
+      setSerie(updated)
+    } else if (!winner && serieCountedRef.current !== null) {
+      const team = serieCountedRef.current
+      const updated = {
+        wins1: Math.max(0, serie.wins1 - (team === 1 ? 1 : 0)),
+        wins2: Math.max(0, serie.wins2 - (team === 2 ? 1 : 0)),
+      }
+      serieCountedRef.current = null
+      saveSerie(config, updated)
+      setSerie(updated)
+    }
+  }, [winner, config, serie])
+
+  const shareResult = () => {
+    let text = '🏆 *¡GANADOR: ' + winner.toUpperCase() + '!* 🏆\n\n'
+    text += `🃏 Truco a ${config.maxPoints}\n`
+    text += `📊 *${config.team1}* ${score1} - ${score2} *${config.team2}*\n`
+    if (serie.wins1 + serie.wins2 > 1) {
+      text += `\n⭐ *Serie de la noche:*\n`
+      text += `${config.team1} ${serie.wins1} - ${serie.wins2} ${config.team2}\n`
+    }
+    text += '\n_Anotado con YoAnoto_ 🃏\n👉 https://yoanoto.vercel.app'
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
+  }
 
   // Guardar la partida en el teléfono en cada anotación (sin registro)
   useEffect(() => {
@@ -601,6 +745,8 @@ function GameScreen({ config, initialHistory, onNewGame }) {
   }
 
   const rematch = () => {
+    // la partida ganada ya quedó contada en la serie; arrancamos la próxima sin descontarla
+    serieCountedRef.current = null
     setHistory([])
   }
 
@@ -633,6 +779,11 @@ function GameScreen({ config, initialHistory, onNewGame }) {
         <div className="flex items-center gap-2">
           <img src="/icon-192.png" alt="" className="w-6 h-6 rounded" />
           <span className="font-bold">a {config.maxPoints}</span>
+          {(serie.wins1 + serie.wins2) > 0 && (
+            <span className="text-xs font-black bg-yellow-500/90 text-yellow-950 px-2 py-0.5 rounded-full">
+              ⭐ {serie.wins1}-{serie.wins2}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -792,8 +943,13 @@ function GameScreen({ config, initialHistory, onNewGame }) {
         {winner && (
           <WinnerModal
             winner={winner}
+            score1={score1}
+            score2={score2}
+            config={config}
+            serie={serie}
             onRematch={rematch}
             onNewGame={onNewGame}
+            onShare={shareResult}
           />
         )}
       </AnimatePresence>
