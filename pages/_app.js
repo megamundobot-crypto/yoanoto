@@ -1,8 +1,16 @@
 import '../styles/globals.css'
 import Head from 'next/head'
+import { useEffect } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 
 function MyApp({ Component, pageProps }) {
+  // Registrar service worker para que la app funcione sin internet
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {})
+    }
+  }, [])
+
   return (
     <>
       <Head>
