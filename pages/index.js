@@ -4,6 +4,7 @@ import Head from 'next/head'
 import dynamic from 'next/dynamic'
 
 const ExpenseSplitter = dynamic(() => import('../components/ExpenseSplitter'), { ssr: false })
+const Campeonato = dynamic(() => import('../components/Campeonato'), { ssr: false })
 
 // Sound effects - un solo AudioContext compartido (los navegadores limitan a ~6 activos)
 let sharedAudioCtx = null
@@ -102,6 +103,15 @@ function saveSerie(config, serie) {
   } catch {}
 }
 
+function clearSerie(config) {
+  if (typeof window === 'undefined') return
+  try {
+    const all = JSON.parse(localStorage.getItem(SERIE_KEY) || '{}')
+    delete all[serieId(config)]
+    localStorage.setItem(SERIE_KEY, JSON.stringify(all))
+  } catch {}
+}
+
 // Calcula el puntaje de un equipo a partir del historial (con tope en maxPoints)
 function scoreFromHistory(history, team, maxPoints) {
   let s = 0
@@ -155,7 +165,7 @@ function TallyDisplay({ score, color }) {
 }
 
 // Main Menu
-function MainMenu({ onTruco, onGastos, savedGame, onContinue }) {
+function MainMenu({ onTruco, onGastos, onCampeonato, savedGame, onContinue }) {
   const savedScore1 = savedGame ? scoreFromHistory(savedGame.history, 1, savedGame.config.maxPoints) : 0
   const savedScore2 = savedGame ? scoreFromHistory(savedGame.history, 2, savedGame.config.maxPoints) : 0
   return (
@@ -213,6 +223,13 @@ function MainMenu({ onTruco, onGastos, savedGame, onContinue }) {
             </button>
 
             <button
+              onClick={onCampeonato}
+              className="w-full py-5 bg-gradient-to-r from-yellow-500 to-amber-600 text-white rounded-2xl font-black text-2xl shadow-xl active:scale-98 transition-transform border-2 border-yellow-400 flex items-center justify-center gap-3"
+            >
+              🏆 Campeonato
+            </button>
+
+            <button
               onClick={onGastos}
               className="w-full py-6 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-2xl font-black text-2xl shadow-xl active:scale-98 transition-transform border-2 border-amber-400 flex items-center justify-center gap-3"
             >
@@ -252,6 +269,21 @@ function ConfigScreen({ onStart, onBack }) {
   const [team2, setTeam2] = useState('Ellos')
   const [maxPoints, setMaxPoints] = useState(30)
   const [faltaEnvido, setFaltaEnvido] = useState(2)
+  const [serieChoice, setSerieChoice] = useState('continuar') // 'continuar' | 'cero'
+  const [existingSerie, setExistingSerie] = useState(null)
+
+  // Si esta pareja de equipos ya tiene serie, mostrar la opción de continuarla o arrancar de cero
+  useEffect(() => {
+    const s = loadSerie({ team1, team2 })
+    setExistingSerie(s.wins1 + s.wins2 > 0 ? s : null)
+    setSerieChoice('continuar')
+  }, [team1, team2])
+
+  const handleStart = () => {
+    const config = { team1, team2, maxPoints, faltaEnvido }
+    if (existingSerie && serieChoice === 'cero') clearSerie(config)
+    onStart(config)
+  }
 
   const pointOptions = [6, 9, 12, 18, 24, 30]
 
@@ -370,8 +402,38 @@ function ConfigScreen({ onStart, onBack }) {
               </div>
             </div>
 
+            {/* Serie existente: continuar o arrancar de cero */}
+            {existingSerie && (
+              <div className="bg-yellow-50 border-2 border-yellow-300 rounded-xl p-3">
+                <p className="text-xs text-yellow-700 font-bold uppercase text-center mb-1">
+                  ⭐ Serie en curso
+                </p>
+                <p className="text-center font-black text-gray-800 mb-2">
+                  {team1} {existingSerie.wins1} - {existingSerie.wins2} {team2}
+                </p>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setSerieChoice('continuar')}
+                    className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${
+                      serieChoice === 'continuar' ? 'bg-yellow-500 text-white shadow' : 'bg-white text-gray-500 border border-gray-200'
+                    }`}
+                  >
+                    Continuar serie
+                  </button>
+                  <button
+                    onClick={() => setSerieChoice('cero')}
+                    className={`flex-1 py-2 rounded-lg font-bold text-sm transition-all ${
+                      serieChoice === 'cero' ? 'bg-red-500 text-white shadow' : 'bg-white text-gray-500 border border-gray-200'
+                    }`}
+                  >
+                    🗑 Empezar de cero
+                  </button>
+                </div>
+              </div>
+            )}
+
             <button
-              onClick={() => onStart({ team1, team2, maxPoints, faltaEnvido })}
+              onClick={handleStart}
               className="w-full py-4 bg-gradient-to-r from-emerald-600 to-emerald-500 text-white rounded-xl font-black text-xl shadow-xl active:scale-98 transition-transform"
             >
               ¡JUGAR!
@@ -402,7 +464,7 @@ function Confetti() {
       {pieces.map((p) => (
         <motion.div
           key={p.id}
-          initial={{ y: -30, x: 0, rotate: 0, opacity: 1 }}
+          initial={{ y: '-5vh', rotate: 0, opacity: 1 }}
           animate={{ y: '110vh', rotate: p.rotate, opacity: [1, 1, 0.8] }}
           transition={{ duration: p.duration, delay: p.delay, ease: 'linear' }}
           style={{
@@ -421,7 +483,7 @@ function Confetti() {
 }
 
 // Winner modal
-function WinnerModal({ winner, score1, score2, config, serie, onRematch, onNewGame, onShare }) {
+function WinnerModal({ winner, score1, score2, config, serie, onRematch, onNewGame, onShare, onResetSerie, tournamentLabel, onContinueTournament }) {
   useEffect(() => {
     playSound('win')
   }, [])
@@ -452,33 +514,55 @@ function WinnerModal({ winner, score1, score2, config, serie, onRematch, onNewGa
         <h3 className="text-3xl font-black text-white mb-2 drop-shadow-lg">{winner}</h3>
         <p className="text-yellow-100 font-bold mb-2">{score1} - {score2} · a {config.maxPoints}</p>
 
-        {hasSerie && (
+        {tournamentLabel ? (
+          <div className="bg-yellow-600/40 rounded-xl px-3 py-2 mb-4">
+            <p className="text-xs font-bold text-yellow-100 uppercase">🏆 Campeonato</p>
+            <p className="text-base font-black text-white">{tournamentLabel}</p>
+          </div>
+        ) : hasSerie && (
           <div className="bg-yellow-600/40 rounded-xl px-3 py-2 mb-4">
             <p className="text-xs font-bold text-yellow-100 uppercase">⭐ Serie de la noche</p>
             <p className="text-lg font-black text-white">
               {config.team1} {serie.wins1} - {serie.wins2} {config.team2}
             </p>
+            <button
+              onClick={onResetSerie}
+              className="text-xs font-bold text-yellow-200 underline mt-1 active:text-white"
+            >
+              🗑 Reiniciar serie
+            </button>
           </div>
         )}
 
-        <button
-          onClick={onRematch}
-          className="w-full py-3 bg-white text-emerald-700 rounded-xl font-bold text-lg mb-2 shadow-lg active:scale-95 transition-all"
-        >
-          🔄 Revancha
-        </button>
+        {tournamentLabel ? (
+          <button
+            onClick={onContinueTournament}
+            className="w-full py-3 bg-white text-emerald-700 rounded-xl font-bold text-lg mb-2 shadow-lg active:scale-95 transition-all"
+          >
+            🏆 Seguir campeonato
+          </button>
+        ) : (
+          <button
+            onClick={onRematch}
+            className="w-full py-3 bg-white text-emerald-700 rounded-xl font-bold text-lg mb-2 shadow-lg active:scale-95 transition-all"
+          >
+            🔄 Revancha
+          </button>
+        )}
         <button
           onClick={onShare}
           className="w-full py-3 bg-green-500 text-white rounded-xl font-bold text-lg mb-2 shadow-lg active:scale-95 transition-all"
         >
           📱 Compartir por WhatsApp
         </button>
-        <button
-          onClick={onNewGame}
-          className="w-full py-2 text-yellow-100 font-semibold active:text-white"
-        >
-          Nueva Partida
-        </button>
+        {!tournamentLabel && (
+          <button
+            onClick={onNewGame}
+            className="w-full py-2 text-yellow-100 font-semibold active:text-white"
+          >
+            Nueva Partida
+          </button>
+        )}
       </motion.div>
     </motion.div>
   )
@@ -611,7 +695,7 @@ function HistoryModal({ history, config, onDelete, onClose }) {
 }
 
 // Game screen - FIXED LAYOUT with always visible buttons
-function GameScreen({ config, initialHistory, onNewGame }) {
+function GameScreen({ config, initialHistory, onNewGame, tournament }) {
   const [history, setHistory] = useState(initialHistory || [])
   const [showExitConfirm, setShowExitConfirm] = useState(false)
   const [showHistory, setShowHistory] = useState(false)
@@ -657,13 +741,14 @@ function GameScreen({ config, initialHistory, onNewGame }) {
     }
   }, [])
 
-  // Cargar la serie de la noche para esta pareja de equipos
+  // Cargar la serie de la noche para esta pareja de equipos (no aplica en campeonato)
   useEffect(() => {
-    setSerie(loadSerie(config))
-  }, [config])
+    if (!tournament) setSerie(loadSerie(config))
+  }, [config, tournament])
 
   // Contar la partida en la serie cuando hay ganador (y descontar si se deshace)
   useEffect(() => {
+    if (tournament) return
     if (winner && serieCountedRef.current === null) {
       const team = winner === config.team1 ? 1 : 2
       const updated = {
@@ -697,14 +782,22 @@ function GameScreen({ config, initialHistory, onNewGame }) {
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank')
   }
 
+  const resetSerie = () => {
+    clearSerie(config)
+    serieCountedRef.current = null
+    setSerie({ wins1: 0, wins2: 0 })
+  }
+
   // Guardar la partida en el teléfono en cada anotación (sin registro)
+  // Las partidas de campeonato no se guardan acá: el campeonato tiene su propio estado
   useEffect(() => {
+    if (tournament) return
     if (winner || history.length === 0) {
       clearGame()
     } else {
       saveGame({ config, history, savedAt: Date.now() })
     }
-  }, [history, winner, config])
+  }, [history, winner, config, tournament])
 
   const addPoints = useCallback((team, points) => {
     if (winner) return
@@ -950,6 +1043,9 @@ function GameScreen({ config, initialHistory, onNewGame }) {
             onRematch={rematch}
             onNewGame={onNewGame}
             onShare={shareResult}
+            onResetSerie={resetSerie}
+            tournamentLabel={tournament ? tournament.label : null}
+            onContinueTournament={tournament ? () => tournament.onMatchEnd(winner) : null}
           />
         )}
       </AnimatePresence>
@@ -987,11 +1083,36 @@ function GameScreen({ config, initialHistory, onNewGame }) {
 }
 
 export default function Home() {
-  // screen: 'menu' | 'truco-config' | 'truco-game' | 'gastos'
+  // screen: 'menu' | 'truco-config' | 'truco-game' | 'gastos' | 'campeonato'
   const [screen, setScreen] = useState('menu')
   const [gameConfig, setGameConfig] = useState(null)
   const [initialHistory, setInitialHistory] = useState([])
   const [savedGame, setSavedGame] = useState(null)
+  const [tournamentMatch, setTournamentMatch] = useState(null)
+
+  // Jugar un partido del campeonato
+  const playTournamentMatch = (m) => {
+    setTournamentMatch(m)
+    setGameConfig({ team1: m.team1, team2: m.team2, maxPoints: m.maxPoints, faltaEnvido: m.faltaEnvido })
+    setInitialHistory([])
+    setScreen('truco-game')
+  }
+
+  // Al terminar (o abandonar) un partido de campeonato, volver al fixture
+  const endTournamentMatch = (winnerName) => {
+    if (winnerName && tournamentMatch) {
+      import('../components/Campeonato').then((mod) => {
+        mod.recordTournamentResult(tournamentMatch.id, winnerName)
+        setTournamentMatch(null)
+        setGameConfig(null)
+        setScreen('campeonato')
+      })
+    } else {
+      setTournamentMatch(null)
+      setGameConfig(null)
+      setScreen('campeonato')
+    }
+  }
 
   // Buscar partida guardada al volver al menú (corre solo en el cliente)
   useEffect(() => {
@@ -1035,6 +1156,7 @@ export default function Home() {
             key="menu"
             onTruco={() => setScreen('truco-config')}
             onGastos={() => setScreen('gastos')}
+            onCampeonato={() => setScreen('campeonato')}
             savedGame={savedGame}
             onContinue={continueGame}
           />
@@ -1051,11 +1173,23 @@ export default function Home() {
             key="game"
             config={gameConfig}
             initialHistory={initialHistory}
+            tournament={tournamentMatch ? { label: tournamentMatch.label, onMatchEnd: endTournamentMatch } : null}
             onNewGame={() => {
-              setGameConfig(null)
-              setInitialHistory([])
-              setScreen('truco-config')
+              if (tournamentMatch) {
+                endTournamentMatch(null)
+              } else {
+                setGameConfig(null)
+                setInitialHistory([])
+                setScreen('truco-config')
+              }
             }}
+          />
+        )}
+        {screen === 'campeonato' && (
+          <Campeonato
+            key="campeonato"
+            onBack={() => setScreen('menu')}
+            onPlayMatch={playTournamentMatch}
           />
         )}
         {screen === 'gastos' && (
