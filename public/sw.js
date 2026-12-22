@@ -1,7 +1,7 @@
 // YoAnoto: modo sin internet.
 // Al instalarse baja la página y TODO lo que la página necesita (JS, CSS, letras).
 // Con señal siempre se busca la versión nueva; sin señal (o con señal muy lenta) se usa lo guardado.
-const CACHE = 'yoanoto-v2'
+const CACHE = 'yoanoto-v3'
 const FIJOS = ['/manifest.json', '/icon-192.png', '/icon-512.png', '/favicon.ico', '/apple-touch-icon.png']
 const ESPERA = 3500
 
@@ -15,8 +15,8 @@ async function guardarTodo(html) {
       if (!res.ok) throw new Error(u)
       await cache.put(u, res.clone())
     }
-    if (u.endsWith('.css')) {
-      const letras = [...new Set((await res.text()).match(/\/_next\/static\/media\/[^"')\s]+\.woff2/g) || [])]
+    if (u.split('?')[0].endsWith('.css')) {
+      const letras = [...new Set((await res.text()).match(/\/_next\/static\/media\/[^"')\s]+\.woff2[^"')\s]*/g) || [])]
       await Promise.all(letras.map(async (l) => { if (!(await cache.match(l))) await cache.add(l) }))
     }
   }))
