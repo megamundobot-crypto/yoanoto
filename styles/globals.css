@@ -72,4 +72,4 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .trazo, .salto, .entra, .sube, .late { animation: none; }
 }
 
-.palitos { width: clamp(26px, 5.4vh, 46px); height: clamp(26px, 5.4vh, 46px); }
+.palitos { width: min(6vh, 12.5vw, 56px); height: min(6vh, 12.5vw, 56px); }

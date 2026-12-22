@@ -13,7 +13,7 @@ const ORDINAL = ['', '1ª', '2ª', '3ª']
 function Quedo({ score, max }) {
   const z = zona(score, max)
   return (
-    <span className={`num inline-flex items-baseline justify-center gap-1 rounded-lg px-2 py-0.5 min-w-[6.2rem] ${z.zona === 'buenas' ? 'bg-oro text-tinta' : 'bg-pano-950 text-crema'}`}>
+    <span className={`num inline-flex items-baseline justify-center gap-1 rounded-lg px-2 py-0.5 min-w-[6.2rem] ${z.zona === 'buenas' ? 'bg-buenas text-buenas-num' : 'bg-malas text-white'}`}>
       <b className="text-xl leading-none font-extrabold">{z.n}</b>
       {z.zona && <span className="text-sm font-bold">{z.zona}</span>}
     </span>

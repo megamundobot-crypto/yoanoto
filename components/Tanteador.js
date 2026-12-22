@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import Head from 'next/head'
 import {
-  nuevaMano, totales, zona, mitad, proxima, terminarMano, sumar, corregir, saltearGuerrilla, tantosFalta, resumen, tocaGuerrilla, usaGuerrilla,
+  nuevaMano, totales, zona, mitad, proxima, terminarMano, sumar, restar, corregir, saltearGuerrilla, tantosFalta, resumen, tocaGuerrilla,
 } from '../lib/truco'
 import { guardarPartida, borrarPartida, leerSerie, guardarSerie, borrarSerie } from '../lib/guardado'
 import { sonar } from '../lib/sonido'
@@ -26,35 +26,40 @@ function usePantallaPrendida() {
 }
 
 // ==================== Columna de cada equipo ====================
-function Equipo({ nombre, Palo, score, max, compacto, onTap }) {
+// Tan grande como entre. Los dos equipos usan siempre el mismo tamaño:
+// si alguno tiene dos cifras, el límite es el ancho de la columna.
+const tamano = (dosCifras, alto) => `min(${alto}, ${dosCifras ? 32 : 46}vw, ${dosCifras ? 190 : 270}px)`
+const faltan = (n) => `${n === 1 ? 'falta' : 'faltan'} ${n}`
+
+function Equipo({ nombre, Palo, score, max, compacto, dosCifras, onTap }) {
   const z = zona(score, max)
   const buenas = z.zona === 'buenas'
   const m = mitad(max)
   return (
     <button onClick={onTap} aria-label={`${nombre}: ${z.n} ${z.zona || ''}. Tocar para sumar 1`}
-      className={`relative flex-1 min-w-0 flex flex-col items-center rounded-2xl overflow-hidden transition-colors duration-500 active:brightness-110 ${
-        buenas ? 'bg-oro text-tinta' : 'bg-pano-800 text-crema'}`}>
-      <span className={`w-full flex items-center justify-center gap-1.5 px-2 ${compacto ? 'pt-1.5' : 'pt-2.5'}`}>
-        <Palo size={18} className="opacity-70" />
-        <span className="truncate text-xl font-extrabold">{nombre}</span>
+      className={`relative flex-1 min-w-0 flex flex-col items-center rounded-2xl overflow-hidden border-2 transition-colors duration-500 active:brightness-125 ${
+        buenas ? 'bg-buenas border-buenas-num text-white' : 'bg-malas border-white/25 text-white'}`}>
+      <span className={`w-full flex items-center justify-center gap-1.5 px-2 ${compacto ? 'pt-1' : 'pt-2'}`}>
+        <Palo size={20} className="opacity-80" />
+        <span className={`truncate font-extrabold ${compacto ? 'text-xl' : 'text-2xl'}`}>{nombre}</span>
       </span>
-      <span className={`flex-1 min-h-0 flex ${compacto ? 'flex-row items-center gap-2' : 'flex-col items-center justify-center'}`}>
-        <span key={score} className="salto num font-cartel leading-none" style={{ fontSize: compacto ? 'clamp(44px,8.5vh,68px)' : 'clamp(56px,17vh,148px)' }}>{z.n}</span>
+      <span className="flex-1 min-h-0 flex flex-col items-center justify-center">
+        <span key={score} className={`salto num font-cartel leading-none ${buenas ? 'text-buenas-num' : ''}`} style={{ fontSize: tamano(dosCifras, compacto ? '11vh' : '27vh') }}>{z.n}</span>
         {z.zona && (
-          <span className={`font-cartel leading-none ${compacto ? 'text-base' : 'text-2xl mt-1'}`}>{buenas ? 'BUENAS' : 'MALAS'}</span>
+          <span className={`font-cartel leading-none ${buenas ? 'text-buenas-num' : ''} ${compacto ? 'text-lg' : 'mt-1'}`} style={compacto ? undefined : { fontSize: 'clamp(24px,8.4vw,38px)' }}>{buenas ? 'BUENAS' : 'MALAS'}</span>
         )}
         {!compacto && (
-          <span className={`num mt-1.5 text-base whitespace-nowrap [@media(max-height:600px)]:mt-0 [@media(max-width:350px)]:text-sm ${buenas ? 'text-tinta-2' : 'text-crema-apagada'}`}>
-            {z.zona === 'malas' ? `le faltan ${m - z.n} para buenas` : `le faltan ${max - score} para ganar`}
+          <span className="num mt-1 text-lg leading-tight whitespace-nowrap text-white/80 [@media(max-width:350px)]:text-base">
+            {z.zona === 'malas' ? `${faltan(m - z.n)} para buenas` : `${faltan(max - score)} para ganar`}
           </span>
         )}
       </span>
       {!compacto && (
-        <span className="block w-full px-2 pb-2.5 pt-1 [@media(max-height:600px)]:hidden">
+        <span className={`block w-full px-2 pb-2.5 pt-1 [@media(max-height:600px)]:hidden ${buenas ? 'text-buenas-num' : ''}`}>
           {m === null ? <span className="flex justify-center"><Palitos n={score} tope={max} /></span> : (
             <>
               <span className="flex justify-center pb-1.5"><Palitos n={Math.min(score, m)} tope={m} /></span>
-              <span className={`flex justify-center pt-1.5 border-t-2 border-dashed ${buenas ? 'border-tinta/50' : 'border-crema/25'}`}><Palitos n={Math.max(0, score - m)} tope={m} /></span>
+              <span className="flex justify-center pt-1.5 border-t-2 border-dashed border-white/35"><Palitos n={Math.max(0, score - m)} tope={m} /></span>
             </>
           )}
         </span>
@@ -63,32 +68,58 @@ function Equipo({ nombre, Palo, score, max, compacto, onTap }) {
   )
 }
 
+// Debajo de cada columna: sacar uno, lo que lleva en esta mano y la falta envido
+function Ajustes({ nombre, lleva, falta, onRestar, onFalta }) {
+  return (
+    <div role="group" aria-label={`Ajustar a ${nombre}`} className="flex-1 min-w-0 flex items-center justify-between gap-1">
+      <button aria-label={`Sacarle 1 a ${nombre}`} onClick={onRestar} disabled={!lleva} className="btn-pano num w-12 h-12 text-xl font-extrabold">−1</button>
+      <span className={`num text-center leading-none ${lleva ? 'text-crema' : 'text-pano-500'}`}>
+        <b className="block text-2xl font-extrabold leading-none">{lleva ? `+${lleva}` : 0}</b>
+        <span className="text-sm whitespace-nowrap [@media(max-width:350px)]:hidden">esta mano</span>
+      </span>
+      <button onClick={onFalta} className="btn-pano num h-12 px-2.5 flex-col !gap-0 leading-none"><span className="text-sm">Falta</span><span className="text-lg font-extrabold leading-none">+{falta}</span></button>
+    </div>
+  )
+}
+
 // ==================== Tanteador de la guerrilla ====================
-function TablaGuerrilla({ g, config, onEditar }) {
+// La mano que se juega ocupa casi todo: se toca de un lado o del otro para sumar.
+function TablaGuerrilla({ g, config, onEditar, onTap }) {
   return (
     <section aria-label="Tanteador de la guerrilla" className="flex-1 min-h-0 mx-2 mt-2 rounded-2xl border-2 border-copa overflow-hidden flex flex-col bg-pano-900">
-      <div className="bg-copa text-white grid grid-cols-[1fr_auto_1fr] items-center px-3 py-1.5">
-        <span className="truncate font-bold">{config.team1}</span>
+      <div className="bg-copa text-white grid grid-cols-[1fr_auto_1fr] items-center px-3 py-1">
+        <span className="truncate font-bold text-lg">{config.team1}</span>
         <span className="font-cartel text-lg px-2">GUERRILLA</span>
-        <span className="truncate font-bold text-right">{config.team2}</span>
+        <span className="truncate font-bold text-lg text-right">{config.team2}</span>
       </div>
       <div className="flex-1 min-h-0 flex flex-col">
         {[1, 2, 3].map((d) => {
           const m = g.manos.find((x) => x.d === d)
-          const actual = m && m.enJuego
-          const num = (v) => <span className={`num font-cartel ${actual ? 'text-4xl [@media(max-height:600px)]:text-2xl' : 'text-2xl [@media(max-height:600px)]:text-xl'} ${v > 0 ? '' : 'opacity-40'}`}>{v}</span>
+          if (m && m.enJuego) {
+            return (
+              <div key={d} className="relative flex-[5] min-h-[84px] grid grid-cols-2 bg-crema text-tinta">
+                {[[1, config.team1, m.a], [2, config.team2, m.b]].map(([team, nombre, v]) => (
+                  <button key={team} onClick={() => onTap(team)} aria-label={`${nombre} lleva ${v} en la ${ORDINAL[d]} mano. Tocar para sumar 1`}
+                    className={`min-w-0 flex items-center justify-center pt-5 active:bg-crema-2 ${team === 1 ? 'border-r-2 border-dashed border-tinta/25' : ''}`}>
+                    <span key={v} className={`salto num font-cartel leading-none ${v > 0 ? '' : 'opacity-30'}`} style={{ fontSize: tamano(m.a > 9 || m.b > 9, 'calc(22vh - 72px)') }}>{v}</span>
+                  </button>
+                ))}
+                <span className="absolute top-1.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-tinta text-crema font-bold text-lg leading-none px-3 py-1.5 pointer-events-none">{ORDINAL[d]} mano</span>
+              </div>
+            )
+          }
+          const fila = 'w-full flex-1 min-h-[26px] grid grid-cols-[1fr_auto_1fr] items-center px-3 border-b border-pano-700'
+          if (!m) return <div key={d} className={`${fila} text-pano-500`}><span className="text-center">–</span><span className="font-bold px-3">{ORDINAL[d]} mano</span><span className="text-center">–</span></div>
           return (
-            <div key={d} className={`flex-1 min-h-[30px] grid grid-cols-[1fr_auto_1fr] items-center px-3 border-b border-pano-700 ${actual ? 'bg-crema text-tinta' : m ? 'text-crema' : 'text-pano-500'}`}>
-              <span className="pl-3">{m ? num(m.a) : '–'}</span>
-              {m && !actual ? (
-                <button onClick={() => onEditar(m.i, `la ${ORDINAL[d]} de guerrilla`)} className="flex items-center gap-1.5 h-full px-3 text-crema-apagada font-bold">{ORDINAL[d]} mano <IcoLapiz size={14} /></button>
-              ) : <span className="font-bold text-lg px-3">{ORDINAL[d]} mano{actual ? ' · jugando' : ''}</span>}
-              <span className="pr-3 text-right">{m ? num(m.b) : '–'}</span>
-            </div>
+            <button key={d} onClick={() => onEditar(m.i, `la ${ORDINAL[d]} de guerrilla`)} aria-label={`Corregir la ${ORDINAL[d]} mano`} className={`${fila} text-crema active:bg-pano-700`}>
+              <span className={`num font-cartel text-2xl leading-none ${m.a ? '' : 'opacity-40'}`}>{m.a}</span>
+              <span className="flex items-center gap-1.5 px-3 text-crema-apagada font-bold">{ORDINAL[d]} mano <IcoLapiz size={14} /></span>
+              <span className={`num font-cartel text-2xl leading-none ${m.b ? '' : 'opacity-40'}`}>{m.b}</span>
+            </button>
           )
         })}
-        <div className="min-h-[30px] grid grid-cols-[1fr_auto_1fr] items-center px-3 bg-pano-950 font-bold">
-          <span className="num pl-3 text-xl">{g.a}</span><span className="text-crema-apagada">Total guerrilla</span><span className="num pr-3 text-xl text-right">{g.b}</span>
+        <div className="min-h-[26px] grid grid-cols-[1fr_auto_1fr] items-center text-center px-3 bg-pano-950 font-bold">
+          <span className="num text-xl">{g.a}</span><span className="text-crema-apagada">Total guerrilla</span><span className="num text-xl">{g.b}</span>
         </div>
       </div>
     </section>
@@ -119,7 +150,7 @@ function AvisoCorto({ aviso, onClose }) {
     return () => clearTimeout(t)
   }, [aviso, onClose])
   return (
-    <button onClick={onClose} role="status" className={`entra fixed left-3 right-3 top-[calc(env(safe-area-inset-top,0px)+58px)] z-30 mx-auto max-w-md rounded-2xl px-4 py-3 text-center shadow-2xl ${aviso.oro ? 'bg-crema text-tinta ring-4 ring-oro' : 'bg-crema text-tinta ring-4 ring-copa'}`}>
+    <button onClick={onClose} role="status" className={`entra fixed left-3 right-3 top-[calc(env(safe-area-inset-top,0px)+58px)] z-30 mx-auto max-w-md rounded-2xl px-4 py-3 text-center shadow-2xl ${aviso.buenas ? 'bg-buenas text-buenas-num ring-4 ring-buenas-num' : 'bg-crema text-tinta ring-4 ring-copa'}`}>
       <b className="block font-cartel font-normal text-xl leading-tight">{aviso.titulo}</b>
       {aviso.texto && <span className="block text-lg mt-0.5">{aviso.texto}</span>}
     </button>
@@ -232,16 +263,22 @@ export default function Tanteador({ config, inicial, torneo, onMenu, onNueva }) 
     const m = mitad(max)
     if (m !== null && antes < m && ahora >= m && ahora < max) {
       sonar('buenas')
-      setAviso({ oro: true, titulo: `¡${config[`team${team}`]} entró en buenas!` })
+      setAviso({ buenas: true, titulo: `¡${config[`team${team}`]} entró en buenas!` })
     } else sonar('tanto')
     cambiar(nuevos)
   }
 
   const tocarColumna = (team) => {
     const ahora = Date.now()
-    if (ahora - ultimoToque.current < 200) return
+    if (ahora - ultimoToque.current < 80) return // toque doble del teléfono
     ultimoToque.current = ahora
     anotar(team, 1)
+  }
+
+  const sacar = (team) => {
+    if (ganadorN) return
+    sonar('tanto')
+    cambiar(restar(slots, team))
   }
 
   const terminar = () => {
@@ -285,11 +322,12 @@ export default function Tanteador({ config, inicial, torneo, onMenu, onNueva }) 
     window.open(`https://wa.me/?text=${encodeURIComponent(x)}`, '_blank')
   }
 
+  const dosCifras = [t.a, t.b].some((x) => zona(x, max).n > 9)
   const falta = tantosFalta(config, t.a, t.b)
   const manoN = grupo.n
   const textoTerminar = enGuerrilla
     ? (actual.d < 3 ? `Terminó la ${ORDINAL[actual.d]}, va la ${ORDINAL[actual.d + 1]}` : 'Terminó la guerrilla')
-    : vieneGuerrilla ? 'Terminó la mano, va guerrilla' : 'Terminó la mano'
+    : vieneGuerrilla ? 'Terminó la mano, va guerrilla' : `Terminó la mano ${manoN}`
 
   return (
     <div className="pantalla flex flex-col bg-pano-950 overflow-hidden max-w-xl mx-auto">
@@ -298,8 +336,8 @@ export default function Tanteador({ config, inicial, torneo, onMenu, onNueva }) 
       <header className="arriba-seguro px-2 pb-1.5 flex items-center gap-1">
         <button aria-label="Salir" onClick={() => (slots.length === 1 && vacia ? onMenu() : setSalir(true))} className="w-11 h-11 flex items-center justify-center text-crema-apagada active:text-crema"><IcoVolver /></button>
         <div className="flex-1 min-w-0 leading-tight">
-          <div className="font-bold text-lg truncate">A {max}</div>
-          {(camp || serie.wins1 + serie.wins2 > 0) && <div className="num text-sm text-crema-apagada truncate">{camp ? torneo.label : `Van ${serie.wins1} a ${serie.wins2}`}</div>}
+          <div className="num font-bold text-lg truncate">{enGuerrilla ? 'Guerrilla' : 'Mano'} {manoN}</div>
+          <div className="num text-sm text-crema-apagada truncate">A {max}{camp ? `, ${torneo.label}` : serie.wins1 + serie.wins2 > 0 ? `, van ${serie.wins1} a ${serie.wins2}` : ''}</div>
         </div>
         <button onClick={deshacer} disabled={!past.length} className="h-11 px-3 rounded-xl flex items-center gap-1.5 font-bold bg-pano-800 active:bg-pano-700 disabled:opacity-35"><IcoDeshacer size={20} className="[@media(max-width:350px)]:hidden" /> Deshacer</button>
         <button onClick={() => setVerHistorial(true)} className="h-11 px-3 rounded-xl flex items-center gap-1.5 font-bold bg-pano-800 active:bg-pano-700"><IcoLista size={20} className="[@media(max-width:350px)]:hidden" /> Manos</button>
@@ -307,38 +345,23 @@ export default function Tanteador({ config, inicial, torneo, onMenu, onNueva }) 
 
       <UltimaMano slots={slots} config={config} onOpen={() => setVerHistorial(true)} />
 
-      <div className={`flex gap-2 px-2 pt-2 ${enGuerrilla ? 'h-[17vh] min-h-[96px] max-h-[130px]' : 'flex-1 min-h-0'}`}>
-        <Equipo nombre={config.team1} Palo={Espada} score={t.a} max={max} compacto={enGuerrilla} onTap={() => tocarColumna(1)} />
-        <Equipo nombre={config.team2} Palo={Basto} score={t.b} max={max} compacto={enGuerrilla} onTap={() => tocarColumna(2)} />
+      <div className={`flex gap-2 px-2 pt-2 ${enGuerrilla ? 'h-[23vh] min-h-[118px] max-h-[200px]' : 'flex-1 min-h-0'}`}>
+        <Equipo nombre={config.team1} Palo={Espada} score={t.a} max={max} dosCifras={dosCifras} compacto={enGuerrilla} onTap={() => tocarColumna(1)} />
+        <Equipo nombre={config.team2} Palo={Basto} score={t.b} max={max} dosCifras={dosCifras} compacto={enGuerrilla} onTap={() => tocarColumna(2)} />
       </div>
 
-      {enGuerrilla && <TablaGuerrilla g={grupo} config={config} onEditar={(i, titulo) => setEditar({ i, titulo })} />}
+      {enGuerrilla && <TablaGuerrilla g={grupo} config={config} onTap={tocarColumna} onEditar={(i, titulo) => setEditar({ i, titulo })} />}
 
       <div className="px-2 pt-2 abajo-seguro">
-        {!enGuerrilla && (
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center h-9 mb-1">
-            <span className={`num text-center text-2xl font-extrabold ${actual.a ? 'text-crema' : 'text-pano-500'}`}>{actual.a ? `+${actual.a}` : 0}</span>
-            <span className="text-crema-apagada font-bold px-2">Mano {manoN}{usaGuerrilla(config) && manoN + grupos.filter((g) => g.tipo === 'guerrilla').length > 1 && grupos.some((g) => g.tipo === 'guerrilla') ? ', redonda' : ''}</span>
-            <span className={`num text-center text-2xl font-extrabold ${actual.b ? 'text-crema' : 'text-pano-500'}`}>{actual.b ? `+${actual.b}` : 0}</span>
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          {[1, 2].map((team) => (
-            <div key={team} role="group" aria-label={`Sumar a ${config[`team${team}`]}`} className="grid grid-cols-3 gap-1.5">
-              {[1, 2, 3, 4, 6].map((p) => (
-                <button key={p} onClick={() => anotar(team, p)} className="btn-crema num h-[52px] text-2xl font-extrabold">+{p}</button>
-              ))}
-              <button onClick={() => anotar(team, falta)} className="btn-pano num h-[52px] flex-col !gap-0 leading-none">
-                <span className="text-sm">Falta</span><span className="text-lg font-extrabold">+{falta}</span>
-              </button>
-            </div>
-          ))}
+        <div className="flex gap-3">
+          <Ajustes nombre={config.team1} lleva={actual.a} falta={falta} onRestar={() => sacar(1)} onFalta={() => anotar(1, falta)} />
+          <Ajustes nombre={config.team2} lleva={actual.b} falta={falta} onRestar={() => sacar(2)} onFalta={() => anotar(2, falta)} />
         </div>
         {vieneGuerrilla && !ganadorN && (
           <p role="status" className="text-center font-bold text-lg text-copa-claro mt-2 leading-tight">La próxima mano es guerrilla</p>
         )}
         <button onClick={terminar} disabled={vacia} className={`${vieneGuerrilla ? 'btn-copa late' : enGuerrilla ? 'btn-copa' : 'btn-oro'} w-full h-14 text-xl mt-2`}>
-          <IcoOk size={24} /> {vacia ? (enGuerrilla ? `Anotá la ${ORDINAL[actual.d]} mano` : `Anotá la mano ${manoN}`) : textoTerminar}
+          <IcoOk size={24} /> {vacia ? (enGuerrilla ? 'Tocá un lado para sumar' : 'Tocá una columna para sumar') : textoTerminar}
         </button>
       </div>
 

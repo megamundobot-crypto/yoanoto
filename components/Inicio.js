@@ -23,7 +23,7 @@ function Marcador({ g }) {
       {[[config.team1, t.a], [config.team2, t.b]].map(([n, s], k) => {
         const z = zona(s, config.maxPoints)
         return (
-          <span key={k} className={`flex-1 min-w-0 rounded-xl px-3 py-2 text-left ${z.zona === 'buenas' ? 'bg-oro text-tinta' : 'bg-pano-950 text-crema'}`}>
+          <span key={k} className={`flex-1 min-w-0 rounded-xl px-3 py-2 text-left ${z.zona === 'buenas' ? 'bg-buenas text-buenas-num' : 'bg-malas text-white'}`}>
             <span className="block truncate font-bold">{n}</span>
             <span className="num font-cartel text-2xl">{z.n}</span> <span className="font-bold">{z.zona}</span>
           </span>
