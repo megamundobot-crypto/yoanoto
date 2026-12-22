@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Encabezado, IcoCerrar, IcoCompartir, IcoSeguir } from './ui'
 
 // Format number as Argentine pesos: 1234567 -> 1.234.567
 function formatPesos(num) {
@@ -130,9 +131,8 @@ function StepParticipants({ participants, setParticipants, onNext }) {
     <div className="flex-1 overflow-y-auto p-4">
       <div className="w-full max-w-sm mx-auto space-y-4">
         <div className="text-center">
-          <div className="text-5xl mb-2">👥</div>
-          <h2 className="text-2xl font-black text-gray-800">¿Quiénes participan?</h2>
-          <p className="text-gray-500 text-base mt-1">Agregá a los integrantes de la juntada</p>
+          <h2 className="font-cartel text-2xl text-crema">¿Quiénes participan?</h2>
+          <p className="text-crema-apagada text-base mt-1">Agregá a los integrantes de la juntada</p>
         </div>
 
         {/* Input with autocomplete */}
@@ -144,14 +144,14 @@ function StepParticipants({ participants, setParticipants, onNext }) {
               value={inputValue}
               onChange={(e) => handleInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              className="flex-1 p-4 bg-white border-2 border-gray-300 rounded-xl text-xl font-bold text-gray-800 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+              className="campo flex-1 min-w-0 p-4 text-xl"
               placeholder="Nombre..."
               maxLength={15}
             />
             <button
               onClick={() => addParticipant(inputValue)}
               disabled={!inputValue.trim()}
-              className="px-6 py-4 bg-emerald-600 text-white rounded-xl font-black text-2xl shadow active:scale-95 disabled:opacity-40"
+              className="btn-crema px-6 text-2xl"
             >
               +
             </button>
@@ -159,12 +159,12 @@ function StepParticipants({ participants, setParticipants, onNext }) {
 
           {/* Suggestions dropdown */}
           {suggestions.length > 0 && (
-            <div className="absolute z-10 left-0 right-20 mt-1 bg-white border-2 border-emerald-300 rounded-xl shadow-lg overflow-hidden">
+            <div className="absolute z-10 left-0 right-20 mt-1 bg-pano-800 border-2 border-pano-600 rounded-xl shadow-lg overflow-hidden">
               {suggestions.map((name) => (
                 <button
                   key={name}
                   onClick={() => addParticipant(name)}
-                  className="w-full px-4 py-3 text-left font-bold text-lg text-emerald-800 hover:bg-emerald-50 active:bg-emerald-100 border-b border-gray-100 last:border-0"
+                  className="w-full px-4 py-3 text-left font-bold text-lg text-crema active:bg-pano-700 border-b border-pano-700 last:border-0"
                 >
                   {name}
                 </button>
@@ -182,19 +182,19 @@ function StepParticipants({ participants, setParticipants, onNext }) {
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 20 }}
-                className="flex items-center justify-between bg-white p-4 rounded-xl shadow border border-gray-200"
+                className="flex items-center justify-between bg-pano-800 p-4 rounded-xl border border-pano-700"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 bg-emerald-100 rounded-full flex items-center justify-center font-black text-emerald-700 text-xl">
+                  <div className="w-11 h-11 bg-crema rounded-full flex items-center justify-center font-black text-tinta text-xl">
                     {name[0].toUpperCase()}
                   </div>
-                  <span className="font-bold text-gray-800 text-xl">{name}</span>
+                  <span className="font-bold text-crema text-xl">{name}</span>
                 </div>
                 <button
                   onClick={() => removeParticipant(name)}
-                  className="w-10 h-10 bg-red-100 text-red-600 rounded-full font-bold text-lg flex items-center justify-center active:bg-red-200"
+                  className="w-10 h-10 bg-pano-700 text-crema-apagada rounded-full font-bold text-lg flex items-center justify-center active:bg-pano-600"
                 >
-                  ✕
+                  <IcoCerrar size={18} />
                 </button>
               </motion.div>
             ))}
@@ -202,8 +202,7 @@ function StepParticipants({ participants, setParticipants, onNext }) {
         </div>
 
         {participants.length === 0 && (
-          <div className="text-center text-gray-400 py-6">
-            <div className="text-4xl mb-2">🫂</div>
+          <div className="text-center text-crema-apagada py-6">
             <p className="text-lg">Agregá al menos 2 personas</p>
           </div>
         )}
@@ -279,10 +278,9 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
     <div className="flex-1 overflow-y-auto p-4">
       <div className="w-full max-w-sm mx-auto space-y-4">
         <div className="text-center">
-          <div className="text-5xl mb-2">🧾</div>
-          <h2 className="text-2xl font-black text-gray-800">Gastos</h2>
+          <h2 className="font-cartel text-2xl text-crema">Gastos</h2>
           {total > 0 && (
-            <p className="text-emerald-600 font-black text-2xl mt-1">Total: ${formatPesos(total)}</p>
+            <p className="text-oro font-black text-2xl mt-1">Total: ${formatPesos(total)}</p>
           )}
         </div>
 
@@ -295,29 +293,29 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, x: -20 }}
-                className="bg-white p-4 rounded-xl shadow border border-gray-200"
+                className="bg-pano-800 p-4 rounded-xl border border-pano-700"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-gray-800 text-lg">{exp.category}</div>
-                    <div className="text-base text-gray-500">
-                      Pagó <span className="font-bold text-emerald-700">{exp.paidBy}</span>
+                    <div className="font-bold text-crema text-lg">{exp.category}</div>
+                    <div className="text-base text-crema-apagada">
+                      Pagó <span className="font-bold text-crema">{exp.paidBy}</span>
                     </div>
-                    <div className="text-sm text-blue-600 mt-1">
+                    <div className="text-sm text-crema-apagada mt-1">
                       {exp.splitBetween.length === participants.length
-                        ? '👥 Entre todos'
-                        : `👥 ${exp.splitBetween.join(', ')}`
+                        ? 'Entre todos'
+                        : `${exp.splitBetween.join(', ')}`
                       }
-                      <span className="text-gray-400"> · ${formatPesos(Math.round(exp.amount / exp.splitBetween.length))} c/u</span>
+                      <span className="text-crema-apagada"> · ${formatPesos(Math.round(exp.amount / exp.splitBetween.length))} c/u</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 ml-2">
-                    <span className="font-black text-xl text-gray-800">${formatPesos(exp.amount)}</span>
+                    <span className="font-black text-xl text-crema">${formatPesos(exp.amount)}</span>
                     <button
                       onClick={() => removeExpense(exp.id)}
-                      className="w-8 h-8 bg-red-100 text-red-600 rounded-full font-bold flex items-center justify-center"
+                      className="w-8 h-8 bg-pano-700 text-crema-apagada rounded-full font-bold flex items-center justify-center"
                     >
-                      ✕
+                      <IcoCerrar size={18} />
                     </button>
                   </div>
                 </div>
@@ -333,11 +331,11 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
-              className="bg-white p-4 rounded-2xl shadow-lg border-2 border-emerald-300 space-y-4"
+              className="bg-pano-800 p-4 rounded-2xl border-2 border-oro space-y-4"
             >
               {/* Who paid */}
               <div>
-                <label className="text-sm text-gray-500 font-bold uppercase block mb-2">¿Quién pagó?</label>
+                <label className="text-lg font-bold block mb-2">¿Quién pagó?</label>
                 <div className="flex flex-wrap gap-2">
                   {participants.map((p) => (
                     <button
@@ -345,8 +343,8 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
                       onClick={() => setPaidBy(p)}
                       className={`px-4 py-3 rounded-xl font-bold text-base transition-all ${
                         paidBy === p
-                          ? 'bg-emerald-600 text-white shadow'
-                          : 'bg-gray-100 text-gray-600 active:bg-gray-200'
+                          ? 'bg-crema text-tinta'
+                          : 'bg-pano-700 text-crema-apagada'
                       }`}
                     >
                       {p}
@@ -357,7 +355,7 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
 
               {/* Category */}
               <div>
-                <label className="text-sm text-gray-500 font-bold uppercase block mb-2">¿Qué se compró?</label>
+                <label className="text-lg font-bold block mb-2">¿Qué se compró?</label>
                 <div className="flex flex-wrap gap-2">
                   {CATEGORIES.map((cat) => (
                     <button
@@ -365,8 +363,8 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
                       onClick={() => setCategory(cat.id)}
                       className={`px-3 py-2.5 rounded-xl font-bold text-base transition-all ${
                         category === cat.id
-                          ? 'bg-amber-500 text-white shadow'
-                          : 'bg-gray-100 text-gray-600 active:bg-gray-200'
+                          ? 'bg-crema text-tinta'
+                          : 'bg-pano-700 text-crema-apagada'
                       }`}
                     >
                       {cat.label}
@@ -378,7 +376,7 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
                     type="text"
                     value={customCategory}
                     onChange={(e) => setCustomCategory(e.target.value)}
-                    className="w-full mt-2 p-3 border-2 border-gray-300 rounded-xl text-base font-bold focus:border-amber-500 focus:outline-none"
+                    className="w-full mt-2 campo p-3 text-base"
                     placeholder="¿Qué fue?"
                     maxLength={20}
                   />
@@ -387,14 +385,14 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
 
               {/* Amount */}
               <div>
-                <label className="text-sm text-gray-500 font-bold uppercase block mb-2">Monto</label>
+                <label className="text-lg font-bold block mb-2">Monto</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-black text-2xl">$</span>
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-crema-apagada font-black text-2xl">$</span>
                   <input
                     type="text"
                     value={amountDisplay}
                     onChange={handleAmountChange}
-                    className="w-full p-4 pl-10 border-2 border-gray-300 rounded-xl text-center font-black text-3xl text-gray-800 focus:border-emerald-500 focus:outline-none"
+                    className="campo num w-full p-4 pl-10 text-center text-3xl"
                     placeholder="0"
                     inputMode="numeric"
                   />
@@ -403,23 +401,23 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
 
               {/* Split */}
               <div>
-                <label className="text-sm text-gray-500 font-bold uppercase block mb-2">¿Entre quiénes?</label>
+                <label className="text-lg font-bold block mb-2">¿Entre quiénes?</label>
                 <div className="flex gap-2 mb-2">
                   <button
                     onClick={() => setSplitType('all')}
                     className={`flex-1 py-3 rounded-xl font-bold text-base ${
-                      splitType === 'all' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-600'
+                      splitType === 'all' ? 'bg-crema text-tinta' : 'bg-pano-700 text-crema-apagada'
                     }`}
                   >
-                    👥 Todos
+                    Todos
                   </button>
                   <button
                     onClick={() => setSplitType('custom')}
                     className={`flex-1 py-3 rounded-xl font-bold text-base ${
-                      splitType === 'custom' ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-600'
+                      splitType === 'custom' ? 'bg-crema text-tinta' : 'bg-pano-700 text-crema-apagada'
                     }`}
                   >
-                    ✋ Elegir
+                    Elegir
                   </button>
                 </div>
                 {splitType === 'custom' && (
@@ -430,8 +428,8 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
                         onClick={() => toggleSplitPerson(p)}
                         className={`px-4 py-3 rounded-xl font-bold text-base transition-all ${
                           splitBetween.includes(p)
-                            ? 'bg-blue-500 text-white shadow'
-                            : 'bg-gray-100 text-gray-500'
+                            ? 'bg-crema text-tinta'
+                            : 'bg-pano-700 text-crema-apagada'
                         }`}
                       >
                         {p}
@@ -445,14 +443,14 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
               <div className="flex gap-2 pt-1">
                 <button
                   onClick={resetForm}
-                  className="flex-1 py-3 bg-gray-200 text-gray-700 rounded-xl font-bold text-lg active:scale-95"
+                  className="btn-pano flex-1 h-14 text-lg"
                 >
                   Cancelar
                 </button>
                 <button
                   onClick={addExpense}
                   disabled={!paidBy || !category || !amountRaw || (splitType === 'custom' && splitBetween.length === 0)}
-                  className="flex-1 py-3 bg-emerald-600 text-white rounded-xl font-bold text-lg shadow active:scale-95 disabled:opacity-40"
+                  className="btn-oro flex-1 h-14 text-lg"
                 >
                   Agregar
                 </button>
@@ -461,16 +459,15 @@ function StepExpenses({ participants, expenses, setExpenses, onNext, onBack }) {
           ) : (
             <button
               onClick={() => setShowForm(true)}
-              className="w-full py-4 bg-emerald-600 text-white rounded-xl font-bold text-xl shadow-lg active:scale-95 flex items-center justify-center gap-2"
+              className="btn-crema w-full h-14 text-xl"
             >
-              ➕ Agregar Gasto
+              Agregar gasto
             </button>
           )}
         </AnimatePresence>
 
         {expenses.length === 0 && !showForm && (
-          <div className="text-center text-gray-400 py-4">
-            <div className="text-4xl mb-2">💸</div>
+          <div className="text-center text-crema-apagada py-4">
             <p className="text-lg">Cargá los gastos de la juntada</p>
           </div>
         )}
@@ -544,26 +541,25 @@ function StepSummary({ participants, expenses, aliases, setAliases, onBack }) {
     <div className="flex-1 overflow-y-auto p-4">
       <div className="w-full max-w-sm mx-auto space-y-4">
         <div className="text-center">
-          <div className="text-5xl mb-2">📊</div>
-          <h2 className="text-2xl font-black text-gray-800">Resumen</h2>
-          <p className="text-emerald-600 font-black text-2xl mt-1">Total: ${formatPesos(total)}</p>
+          <h2 className="font-cartel text-2xl text-crema">Resumen</h2>
+          <p className="text-oro font-black text-2xl mt-1">Total: ${formatPesos(total)}</p>
         </div>
 
         {/* Per-person breakdown */}
-        <div className="bg-white rounded-xl shadow border border-gray-200 overflow-hidden">
-          <div className="px-4 py-3 bg-gray-50 border-b border-gray-200">
-            <span className="text-sm font-bold text-gray-500 uppercase">Resumen por persona</span>
+        <div className="bg-pano-800 rounded-xl border border-pano-700 overflow-hidden">
+          <div className="px-4 py-3 bg-pano-700">
+            <span className="text-lg font-bold">Resumen por persona</span>
           </div>
           {participants.map(p => (
-            <div key={p} className="px-4 py-3 border-b border-gray-100 last:border-0 flex justify-between items-center">
-              <span className="font-black text-gray-800 text-lg">{p}</span>
+            <div key={p} className="px-4 py-3 border-b border-pano-700 last:border-0 flex justify-between items-center">
+              <span className="font-black text-crema text-lg">{p}</span>
               <div className="text-right">
-                <div className="text-sm text-gray-500">
+                <div className="text-sm text-crema-apagada">
                   Pagó ${formatPesos(Math.round(perPerson[p].paid))} · Le toca ${formatPesos(Math.round(perPerson[p].owes))}
                 </div>
                 <div className={`font-black text-base ${
-                  perPerson[p].paid - perPerson[p].owes > 0.5 ? 'text-emerald-600' :
-                  perPerson[p].paid - perPerson[p].owes < -0.5 ? 'text-red-600' : 'text-gray-500'
+                  perPerson[p].paid - perPerson[p].owes > 0.5 ? 'text-oro' :
+                  perPerson[p].paid - perPerson[p].owes < -0.5 ? 'text-copa-claro' : 'text-crema-apagada'
                 }`}>
                   {perPerson[p].paid - perPerson[p].owes > 0.5
                     ? `Le deben $${formatPesos(Math.round(perPerson[p].paid - perPerson[p].owes))}`
@@ -578,22 +574,22 @@ function StepSummary({ participants, expenses, aliases, setAliases, onBack }) {
         </div>
 
         {/* Transactions */}
-        <div className="bg-white rounded-xl shadow border border-gray-200 overflow-hidden">
-          <div className="px-4 py-3 bg-emerald-50 border-b border-emerald-200">
-            <span className="text-sm font-bold text-emerald-700 uppercase">🔄 Transferencias</span>
+        <div className="bg-pano-800 rounded-xl border border-pano-700 overflow-hidden">
+          <div className="px-4 py-3 bg-pano-700">
+            <span className="text-lg font-bold">Quién le paga a quién</span>
           </div>
           {debts.length === 0 ? (
-            <div className="p-4 text-center text-gray-500 text-lg">
-              ✅ ¡Nadie debe nada!
+            <div className="p-4 text-center text-crema-apagada text-lg">
+              ¡Nadie debe nada!
             </div>
           ) : (
             debts.map((d, i) => (
-              <div key={i} className="px-4 py-4 border-b border-gray-100 last:border-0">
+              <div key={i} className="px-4 py-4 border-b border-pano-700 last:border-0">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="font-black text-red-600 text-lg">{d.from}</span>
-                    <span className="text-gray-400 text-xl">➡️</span>
-                    <span className="font-black text-emerald-600 text-lg">{d.to}</span>
+                    <span className="font-black text-copa-claro text-lg">{d.from}</span>
+                    <IcoSeguir size={20} className="text-crema-apagada" />
+                    <span className="font-black text-oro text-lg">{d.to}</span>
                   </div>
                   <span className="font-black text-2xl">${formatPesos(d.amount)}</span>
                 </div>
@@ -603,26 +599,26 @@ function StepSummary({ participants, expenses, aliases, setAliases, onBack }) {
         </div>
 
         {/* Aliases for payment */}
-        <div className="bg-white rounded-xl shadow border border-gray-200 overflow-hidden">
-          <div className="px-4 py-3 bg-blue-50 border-b border-blue-200">
-            <span className="text-sm font-bold text-blue-700 uppercase">📲 Alias de pago (opcional)</span>
+        <div className="bg-pano-800 rounded-xl border border-pano-700 overflow-hidden">
+          <div className="px-4 py-3 bg-pano-700">
+            <span className="text-lg font-bold">Alias de pago (opcional)</span>
           </div>
           <div className="p-4 space-y-3">
             {[...new Set(debts.map(d => d.to))].map(name => (
               <div key={name} className="flex items-center gap-3">
-                <span className="font-bold text-base text-gray-700 w-24 truncate">{name}:</span>
+                <span className="font-bold text-base text-crema w-24 truncate">{name}:</span>
                 <input
                   type="text"
                   value={aliases[name] || ''}
                   onChange={(e) => setAliases({ ...aliases, [name]: e.target.value })}
-                  className="flex-1 p-3 border-2 border-gray-200 rounded-xl text-base font-bold focus:border-blue-400 focus:outline-none"
+                  className="campo flex-1 min-w-0 p-3 text-base"
                   placeholder="alias.mp o CBU"
                   maxLength={30}
                 />
               </div>
             ))}
             {debts.length === 0 && (
-              <p className="text-center text-base text-gray-400">No hay transferencias pendientes</p>
+              <p className="text-center text-base text-crema-apagada">No hay transferencias pendientes</p>
             )}
           </div>
         </div>
@@ -630,9 +626,9 @@ function StepSummary({ participants, expenses, aliases, setAliases, onBack }) {
         {/* WhatsApp share button */}
         <button
           onClick={shareWhatsApp}
-          className="w-full py-5 bg-green-500 text-white rounded-xl font-bold text-xl shadow-lg active:scale-95 flex items-center justify-center gap-2"
+          className="btn-wpp w-full h-16 text-xl"
         >
-          📱 Compartir por WhatsApp
+          <IcoCompartir size={22} /> Compartir por WhatsApp
         </button>
       </div>
     </div>
@@ -654,31 +650,18 @@ export default function ExpenseSplitter({ onBack }) {
   const stepLabels = ['Personas', 'Gastos', 'Resumen']
 
   return (
-    <div className="h-screen flex flex-col bg-gray-100 overflow-hidden">
+    <div className="pantalla flex flex-col bg-pano-900 overflow-hidden">
       {/* Header */}
-      <div
-        className="bg-emerald-800 text-white px-3 py-2"
-        style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))' }}
-      >
-        <div className="flex items-center justify-between mb-2">
-          <button
-            onClick={step === 1 ? onBack : () => setStep(step - 1)}
-            className="p-2 active:bg-emerald-700 rounded-lg font-bold text-lg"
-          >
-            ← {step === 1 ? 'Menú' : 'Atrás'}
-          </button>
-          <span className="font-bold text-xl">💰 Gastos</span>
-          <div className="w-16" />
-        </div>
-
+      <Encabezado titulo="Dividir gastos" volver={step === 1 ? 'Menú' : 'Atrás'} onBack={step === 1 ? onBack : () => setStep(step - 1)} />
+      <div className="bg-pano-950 text-crema px-3 pb-2">
         {/* Step indicator */}
         <div className="flex gap-1">
           {[1, 2, 3].map(s => (
             <div key={s} className="flex-1 flex flex-col items-center">
               <div className={`w-full h-2 rounded-full ${
-                s <= step ? 'bg-yellow-400' : 'bg-emerald-600'
+                s <= step ? 'bg-oro' : 'bg-pano-600'
               }`} />
-              <span className={`text-sm mt-1 ${s === step ? 'text-yellow-300 font-bold' : 'text-emerald-400'}`}>
+              <span className={`text-sm mt-1 ${s === step ? 'text-oro font-bold' : 'text-crema-apagada'}`}>
                 {stepLabels[s - 1]}
               </span>
             </div>
@@ -723,33 +706,33 @@ export default function ExpenseSplitter({ onBack }) {
 
       {/* Bottom navigation button */}
       <div
-        className="bg-white border-t-2 border-gray-300 p-3"
+        className="bg-pano-950 p-3"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}
       >
         {step === 1 && (
           <button
             onClick={goToStep2}
             disabled={participants.length < 2}
-            className="w-full py-4 bg-emerald-600 text-white rounded-xl font-black text-xl shadow-lg active:scale-95 disabled:opacity-40"
+            className="btn-oro w-full h-16 text-xl"
           >
-            Siguiente →
+            Siguiente
           </button>
         )}
         {step === 2 && (
           <button
             onClick={() => setStep(3)}
             disabled={expenses.length === 0}
-            className="w-full py-4 bg-emerald-600 text-white rounded-xl font-black text-xl shadow-lg active:scale-95 disabled:opacity-40"
+            className="btn-oro w-full h-16 text-xl"
           >
-            Ver Resumen →
+            Ver resumen
           </button>
         )}
         {step === 3 && (
           <button
             onClick={onBack}
-            className="w-full py-4 bg-gray-200 text-gray-700 rounded-xl font-bold text-xl active:scale-95"
+            className="btn-pano w-full h-14 text-xl"
           >
-            🏠 Volver al Menú
+            Volver al menú
           </button>
         )}
       </div>

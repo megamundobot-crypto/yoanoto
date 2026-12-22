@@ -1,171 +1,75 @@
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
-:root {
-  --mantel-light: #E8E4D9;
-  --mantel-dark: #2D2D2D;
-}
 
 * {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
 
+html { background: #0D241A; }
+
 body {
-  font-family: 'Caveat', cursive;
+  font-family: 'Barlow Semi Condensed', system-ui, sans-serif;
+  font-weight: 600;
+  color: #F7EDD6;
+  background: #0D241A;
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
 }
 
-/* Mantel de hule pattern */
-.mantel-pattern {
-  background-color: #E8E4D9;
-  background-image:
-    linear-gradient(90deg, rgba(180, 170, 150, 0.3) 1px, transparent 1px),
-    linear-gradient(rgba(180, 170, 150, 0.3) 1px, transparent 1px);
-  background-size: 20px 20px;
+input { user-select: text; -webkit-user-select: text; }
+
+button:focus-visible, a:focus-visible, input:focus-visible {
+  outline: 3px solid #FFD05A;
+  outline-offset: 2px;
 }
 
-.dark .mantel-pattern {
-  background-color: #1a1a2e;
-  background-image:
-    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
-    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+@layer components {
+  /* Alto real de la pantalla, sin que la barra del navegador tape los botones */
+  .pantalla { height: 100vh; height: 100dvh; }
+  .arriba-seguro { padding-top: max(0.5rem, env(safe-area-inset-top, 0px)); }
+  .abajo-seguro { padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px)); }
+
+  .btn { @apply flex items-center justify-center gap-2 rounded-xl font-bold select-none transition-transform active:scale-[.97] disabled:opacity-40 disabled:active:scale-100; }
+  .btn-oro { @apply btn bg-oro text-tinta; box-shadow: inset 0 -4px 0 rgba(168,106,0,.55); }
+  .btn-crema { @apply btn bg-crema text-tinta; box-shadow: inset 0 -4px 0 rgba(91,74,38,.28); }
+  .btn-pano { @apply btn bg-pano-700 text-crema; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+  .btn-copa { @apply btn bg-copa text-white; box-shadow: inset 0 -4px 0 rgba(80,10,0,.45); }
+  .btn-wpp { @apply btn text-white; background: #14804A; box-shadow: inset 0 -4px 0 rgba(0,0,0,.25); }
+
+  .panel { @apply bg-pano-800 rounded-2xl border border-pano-700; }
+  .campo { @apply bg-pano-950 border-2 border-pano-600 rounded-xl text-crema font-bold placeholder:text-pano-500 focus:border-oro focus:outline-none; }
+  .opcion { @apply btn bg-pano-700 text-crema-apagada; }
+  .opcion-on { @apply btn bg-crema text-tinta; }
 }
 
-/* Palito de birome */
-.palito {
-  width: 4px;
-  height: 36px;
-  background: linear-gradient(180deg, #1a3a6e 0%, #0d2240 100%);
-  border-radius: 1px;
-  position: relative;
-  box-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+.num { font-variant-numeric: tabular-nums; }
+
+@keyframes trazo { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.trazo { stroke-dasharray: 1; animation: trazo .3s ease-out both; }
+
+@keyframes salto { 0% { transform: scale(1.22); } 100% { transform: scale(1); } }
+.salto { animation: salto .28s cubic-bezier(.2,.9,.3,1.2); }
+
+@keyframes entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.entra { animation: entra .28s ease-out both; }
+
+@keyframes sube { from { transform: translateY(100%); } to { transform: none; } }
+.sube { animation: sube .28s cubic-bezier(.2,.8,.2,1) both; }
+
+@keyframes late { 50% { background-color: #F0553B; } }
+.late { animation: late 1.3s ease-in-out infinite; }
+
+@keyframes papelito {
+  0% { transform: translate3d(0,-8vh,0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--dx),108vh,0) rotate(var(--giro)); opacity: 1; }
+}
+.papelito { position: absolute; top: 0; animation: papelito linear both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .trazo, .salto, .entra, .sube, .late { animation: none; }
 }
 
-/* Efecto de tinta de birome */
-.palito::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%);
-  border-radius: 1px;
-}
-
-/* Grupo de 5 palitos (4 verticales + 1 diagonal) */
-.palito-group {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 65px;
-  height: 50px;
-  position: relative;
-  padding: 4px;
-}
-
-/* Palito diagonal que cruza */
-.palito-diagonal {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%) rotate(-35deg);
-  z-index: 10;
-  width: 4px;
-  height: 55px;
-}
-
-/* Botón estilo madera */
-.btn-wood {
-  background: linear-gradient(145deg, #8B4513, #654321);
-  border: 2px solid #5D3A1A;
-  color: #F5DEB3;
-  text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
-  box-shadow:
-    inset 0 1px 2px rgba(255,255,255,0.2),
-    0 3px 6px rgba(0,0,0,0.3);
-}
-
-.btn-wood:active {
-  transform: translateY(2px);
-  box-shadow:
-    inset 0 1px 2px rgba(255,255,255,0.2),
-    0 1px 2px rgba(0,0,0,0.3);
-}
-
-/* Papel arrugado effect */
-.paper-effect {
-  background: linear-gradient(135deg, #f5f5dc 0%, #ece8d4 50%, #f0ead6 100%);
-  box-shadow:
-    inset 0 0 30px rgba(0,0,0,0.05),
-    0 4px 15px rgba(0,0,0,0.1);
-}
-
-.dark .paper-effect {
-  background: linear-gradient(135deg, #2d2d3d 0%, #252535 50%, #2a2a3a 100%);
-}
-
-/* Score divider line */
-.score-divider {
-  width: 2px;
-  background: linear-gradient(to bottom, transparent, #8B4513 20%, #8B4513 80%, transparent);
-}
-
-.dark .score-divider {
-  background: linear-gradient(to bottom, transparent, #666 20%, #666 80%, transparent);
-}
-
-/* Animation for new palito */
-@keyframes drawIn {
-  0% {
-    height: 0;
-    opacity: 0;
-  }
-  100% {
-    height: 36px;
-    opacity: 1;
-  }
-}
-
-.palito-new {
-  animation: drawIn 0.2s ease-out;
-}
-
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #8B4513;
-  border-radius: 3px;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #555;
-}
-
-/* Safe area for mobile */
-.safe-area-bottom {
-  padding-bottom: env(safe-area-inset-bottom, 20px);
-}
-
-/* Quick buttons */
-.quick-btn {
-  transition: all 0.15s ease;
-}
-
-.quick-btn:active {
-  transform: scale(0.95);
-}
+.palitos { width: clamp(26px, 5.4vh, 46px); height: clamp(26px, 5.4vh, 46px); }

@@ -1,41 +1,23 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: [
-    './pages/**/*.{js,ts,jsx,tsx,mdx}',
-    './components/**/*.{js,ts,jsx,tsx,mdx}',
-    './app/**/*.{js,ts,jsx,tsx,mdx}',
-  ],
-  darkMode: 'class',
+  content: ['./pages/**/*.js', './components/**/*.js'],
   theme: {
     extend: {
       colors: {
-        quilmes: '#FFD700',
-        brahma: '#CC0000',
-        mantel: {
-          light: '#E8E4D9',
-          dark: '#2D2D2D',
-          check: '#D4CFC4'
-        }
+        // Paño de la mesa
+        pano: { 950: '#081811', 900: '#0D241A', 800: '#143326', 700: '#1D4735', 600: '#2B5E48', 500: '#4A7F67' },
+        // Cartón de los naipes
+        crema: { DEFAULT: '#F7EDD6', 2: '#EADDBF', apagada: '#A9C0B2' },
+        // Oros: siempre quiere decir BUENAS o acción principal
+        oro: { DEFAULT: '#F5B829', claro: '#FFD05A', oscuro: '#A86A00' },
+        // Copas: siempre quiere decir GUERRILLA
+        copa: { DEFAULT: '#D63A22', oscuro: '#8C1F10', claro: '#FF8A70' },
+        tinta: { DEFAULT: '#1D1405', 2: '#5B4A26' },
       },
       fontFamily: {
-        handwriting: ['Caveat', 'cursive'],
+        sans: ['"Barlow Semi Condensed"', 'system-ui', 'sans-serif'],
+        cartel: ['"Alfa Slab One"', 'Georgia', 'serif'],
       },
-      animation: {
-        'bounce-in': 'bounceIn 0.3s ease-out',
-        'shake': 'shake 0.5s ease-in-out',
-      },
-      keyframes: {
-        bounceIn: {
-          '0%': { transform: 'scale(0) rotate(-180deg)', opacity: '0' },
-          '50%': { transform: 'scale(1.2) rotate(10deg)' },
-          '100%': { transform: 'scale(1) rotate(0deg)', opacity: '1' },
-        },
-        shake: {
-          '0%, 100%': { transform: 'translateX(0)' },
-          '25%': { transform: 'translateX(-5px)' },
-          '75%': { transform: 'translateX(5px)' },
-        }
-      }
     },
   },
   plugins: [],
